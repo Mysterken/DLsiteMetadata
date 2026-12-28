@@ -1,5 +1,11 @@
 ﻿AddonId: 'DLsiteMetadata_db03c8d9-645a-4359-aafb-01cda945f301'
 Packages:
+  - Version: 1.17.1
+    RequiredApiVersion: 6.11.0
+    ReleaseDate: 2026-12-28
+    PackageUrl: https://github.com/Mysterken/DLsiteMetadata/releases/download/v1.17.1/DLsiteMetadata_1_17_1.pext
+    Changelog:
+      - Show a message when DLsite blocks its pages in your region, instead of silently finding nothing
   - Version: 1.17
     RequiredApiVersion: 6.11.0
     ReleaseDate: 2026-11-12
