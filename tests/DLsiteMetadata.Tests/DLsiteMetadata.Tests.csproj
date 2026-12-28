@@ -62,6 +62,7 @@
     <Compile Include="SupportedLanguageNamesTests.cs"/>
     <Compile Include="TestSupport\Fixture.cs"/>
     <Compile Include="TestSupport\NullLogger.cs"/>
+    <Compile Include="TestSupport\ResponseRecorder.cs"/>
     <Compile Include="TestSupport\StubHttpHandler.cs"/>
   </ItemGroup>
   <ItemGroup>

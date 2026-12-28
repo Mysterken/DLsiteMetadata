@@ -31,3 +31,13 @@ jobs:
           # The live tests only run for the weekly schedule and manual runs.
           DLSITE_LIVE_TESTS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
         run: dotnet vstest tests/DLsiteMetadata.Tests/bin/Debug/DLsiteMetadata.Tests.dll
+
+      # What DLsite answered to the live tests that failed.
+      - name: Upload failed live responses
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-failures
+          path: tests/DLsiteMetadata.Tests/bin/Debug/live-failures/
+          if-no-files-found: ignore
+          retention-days: 7

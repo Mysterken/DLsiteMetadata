@@ -12,7 +12,8 @@ using Playnite.SDK;
 
 namespace DLsiteMetadata;
 
-public class DLsiteScrapper(ILogger logger)
+/// <param name="searchObserver">Lets tests see the raw answer to a search request; not used by the plugin.</param>
+public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = null)
 {
     private const SupportedLanguages DefaultLanguage = SupportedLanguages.en_US;
 
@@ -83,7 +84,9 @@ public class DLsiteScrapper(ILogger logger)
         handler.CookieContainer.Add(baseUri, new Cookie("locale", language.ToString(), "/", ".dlsite.com"));
         handler.CookieContainer.Add(baseUri, new Cookie("loginchecked", "1", "/", ".dlsite.com"));
 
-        using var client = new HttpClient(handler);
+        if (searchObserver != null) searchObserver.InnerHandler = handler;
+
+        using var client = new HttpClient(searchObserver ?? (HttpMessageHandler)handler);
         var responseBody = await client.GetStringAsync(SiteBaseUrl + searchUrl);
 
         var context = BrowsingContext.New(Configuration.Default);

@@ -152,17 +152,22 @@ public class LiveApiTests
         // The fallback source: fails when DLsite changes how the page embeds its data.
         var work = await FirstAvailableWork();
 
-        using var client = new System.Net.Http.HttpClient();
+        var recorder = new ResponseRecorder(new System.Net.Http.HttpClientHandler());
+        using var client = new System.Net.Http.HttpClient(recorder);
         client.DefaultRequestHeaders.Add("Cookie", "locale=en_US; loginchecked=1");
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0");
 
-        var html = await client.GetStringAsync($"https://www.dlsite.com/{work.Site}/work/=/product_id/{work.Id}.html");
-        var response = NuxtPayloadReader.TryReadProductResponse(html, work.Id);
+        await recorder.SaveOnFailure("work_page", async () =>
+        {
+            var html = await client.GetStringAsync(
+                $"https://www.dlsite.com/{work.Site}/work/=/product_id/{work.Id}.html");
+            var response = NuxtPayloadReader.TryReadProductResponse(html, work.Id);
 
-        Assert.NotNull(response);
-        Assert.Equal(work.Id, (string)response["data"]["product_id"]);
-        Assert.NotEmpty(DLsiteProductMapper
-            .Map((Newtonsoft.Json.Linq.JObject)response["data"], SupportedLanguages.en_US, "Genres").Genres);
+            Assert.NotNull(response);
+            Assert.Equal(work.Id, (string)response["data"]["product_id"]);
+            Assert.NotEmpty(DLsiteProductMapper
+                .Map((Newtonsoft.Json.Linq.JObject)response["data"], SupportedLanguages.en_US, "Genres").Genres);
+        });
     }
 
     /// <summary>
@@ -174,14 +179,19 @@ public class LiveApiTests
     [InlineData("home", "RPG")]
     public async Task Search_finds_works(string category, string query)
     {
-        var results = await new DLsiteScrapper(new NullLogger())
-            .ScrapSearchPage(category, query, 10);
+        var recorder = new ResponseRecorder();
 
-        Assert.NotEmpty(results);
-        Assert.All(results, result =>
+        await recorder.SaveOnFailure($"search_{category}_{query}", async () =>
         {
-            Assert.False(string.IsNullOrWhiteSpace(result.Title));
-            Assert.Matches(@"^https://www\.dlsite\.com/[a-z-]+/work/=/product_id/[A-Z]{2}\d+\.html", result.Link);
+            var results = await new DLsiteScrapper(new NullLogger(), recorder)
+                .ScrapSearchPage(category, query, 10);
+
+            Assert.NotEmpty(results);
+            Assert.All(results, result =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(result.Title));
+                Assert.Matches(@"^https://www\.dlsite\.com/[a-z-]+/work/=/product_id/[A-Z]{2}\d+\.html", result.Link);
+            });
         });
     }
 }
