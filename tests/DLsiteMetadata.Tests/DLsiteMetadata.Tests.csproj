@@ -61,6 +61,7 @@
     <Compile Include="LiveApiTests.cs"/>
     <Compile Include="NuxtPayloadReaderTests.cs"/>
     <Compile Include="RestrictedAccessNoticeTests.cs"/>
+    <Compile Include="SearchTests.cs"/>
     <Compile Include="SupportedLanguageNamesTests.cs"/>
     <Compile Include="TestSupport\Fixture.cs"/>
     <Compile Include="TestSupport\NullLogger.cs"/>

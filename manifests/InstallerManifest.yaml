@@ -6,6 +6,7 @@ Packages:
     PackageUrl: https://github.com/Mysterken/DLsiteMetadata/releases/download/v1.17.1/DLsiteMetadata_1_17_1.pext
     Changelog:
       - Show a message when DLsite blocks its pages in your region, instead of silently finding nothing
+      - Fix game search for names with special characters such as &, % and /
   - Version: 1.17
     RequiredApiVersion: 6.11.0
     ReleaseDate: 2026-11-12

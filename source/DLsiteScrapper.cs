@@ -75,7 +75,8 @@ public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = n
                 aiFilter + "/order[0]/trend/options_and_or/and/per_page/{2}/show_type/1/from/fs.header/?locale={3}"
         };
 
-        query = query.Replace(" ", "+");
+        // Unescaped, characters like / # & % cut the query short or make DLsite refuse it.
+        query = Uri.EscapeDataString(query ?? string.Empty).Replace("%20", "+");
 
         searchUrl = string.Format(searchUrl, searchCategory, query, maxSearchResults, language.ToString());
 
@@ -108,6 +109,7 @@ public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = n
             let title = row.QuerySelector(".work_name a")?.Text().Trim()
             let link = row.QuerySelector(".work_name a")?.GetAttribute("href")
             let excerpt = row.QuerySelector(".work_text")?.Text().Trim()
+            where !string.IsNullOrEmpty(link)
             select new DLsiteSearchResult { Title = title, Link = link, Excerpt = excerpt });
 
         return searchResults;

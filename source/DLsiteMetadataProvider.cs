@@ -341,7 +341,7 @@ public class DLsiteMetadataProvider(
                     if (searchResult.Count == 0)
                     {
                         Logger.Error($"No search results found for {options.GameData.Name}");
-                        return null;
+                        return [];
                     }
 
                     return
@@ -402,7 +402,7 @@ public class DLsiteMetadataProvider(
             catch (AggregateException ae) when (FindRegionBlock(ae) is not null)
             {
                 ShowRegionBlocked(FindRegionBlock(ae));
-                return null;
+                return [];
             }
         };
     }
