@@ -60,6 +60,7 @@
     <Compile Include="DLsiteProductMapperTests.cs"/>
     <Compile Include="LiveApiTests.cs"/>
     <Compile Include="NuxtPayloadReaderTests.cs"/>
+    <Compile Include="ProductUrlTests.cs"/>
     <Compile Include="RestrictedAccessNoticeTests.cs"/>
     <Compile Include="SearchTests.cs"/>
     <Compile Include="SupportedLanguageNamesTests.cs"/>

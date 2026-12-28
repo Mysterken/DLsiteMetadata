@@ -23,6 +23,22 @@ public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = n
         @"dlsite\.com/(?<site>[a-z][a-z0-9-]*)/work/=/product_id/(?<id>[A-Z]{2}\d+)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex WorkIdRegex = new(@"(?:RJ|RE|BJ|VJ)(?:\d{8}|\d{6})(?!\d)", RegexOptions.Compiled);
+
+    /// <summary>
+    ///     The product page a game name or link stands for: a product URL as it is, or the page of the work ID the
+    ///     text holds. <c>null</c> when it holds neither.
+    /// </summary>
+    public static string FindProductUrl(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        if (ProductUrlRegex.IsMatch(text)) return text;
+
+        // The API names the right site when the work does not belong to this one.
+        var id = WorkIdRegex.Match(text);
+        return id.Success ? $"{SiteBaseUrl}home/work/=/product_id/{id.Value}.html" : null;
+    }
+
     /// <summary>
     ///     Gets a product's metadata through DLsite's product API (see <see cref="DLsiteProductApi" />).
     /// </summary>

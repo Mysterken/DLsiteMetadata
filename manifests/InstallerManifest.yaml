@@ -7,6 +7,7 @@ Packages:
     Changelog:
       - Show a message when DLsite blocks its pages in your region, instead of silently finding nothing
       - Fix game search for names with special characters such as &, % and /
+      - Fix work IDs not being recognized in the DLsite link or next to other text in the game name
   - Version: 1.17
     RequiredApiVersion: 6.11.0
     ReleaseDate: 2026-11-12

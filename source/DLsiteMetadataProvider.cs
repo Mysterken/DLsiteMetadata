@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using DLsiteMetadata.Exceptions;
 using Playnite.SDK;
@@ -16,7 +15,6 @@ public class DLsiteMetadataProvider(
     DLsiteMetadataSettings settings)
     : OnDemandMetadataProvider
 {
-    private const string WorkIdPattern = @"(?:RJ|RE|BJ|VJ)(?:\d{6}|\d{8})";
     private static readonly ILogger Logger = LogManager.GetLogger();
 
     private List<MetadataField> _availableFields;
@@ -280,15 +278,15 @@ public class DLsiteMetadataProvider(
         if (_gameData != null) return;
 
         var dlsiteLink = options.GameData.Links?.FirstOrDefault(
-            link => link.Name.Equals("DLsite", StringComparison.OrdinalIgnoreCase)
+            link => link.Name?.Equals("DLsite", StringComparison.OrdinalIgnoreCase) == true
         )?.Url;
         var gameName = options.GameData?.Name;
 
-        var isGameNameIdOrUrl = IsValidId(gameName) || IsValidUrl(gameName);
+        var url = DLsiteScrapper.FindProductUrl(dlsiteLink) ?? DLsiteScrapper.FindProductUrl(gameName);
 
         var scrapper = new DLsiteScrapper(Logger);
 
-        if (!IsValidUrl(dlsiteLink) && !isGameNameIdOrUrl)
+        if (url == null)
         {
             var selectedGame = (DLsiteItemOption)playniteApi.Dialogs.ChooseItemWithSearch(
                 null,
@@ -354,14 +352,11 @@ public class DLsiteMetadataProvider(
 
             if (selectedGame == null) return;
 
-            dlsiteLink = selectedGame.Link;
+            url = selectedGame.Link;
         }
 
         try
         {
-            var link = dlsiteLink ?? gameName;
-            var url = IsValidUrl(link) ? link : $"https://www.dlsite.com/home/work/=/product_id/{gameName}.html";
-
             var gameTask = scrapper.ScrapGamePage(url, settings.GetSupportedLanguage(), settings.CategoryMappingTarget);
             gameTask.Wait();
 
@@ -480,20 +475,5 @@ public class DLsiteMetadataProvider(
         if (_gameData.ProductImages != null) fields.Add(MetadataField.BackgroundImage);
 
         return fields;
-    }
-
-    private static bool IsValidId(string id)
-    {
-        if (string.IsNullOrWhiteSpace(id)) return false;
-        var match = Regex.Match(id, WorkIdPattern);
-        return match.Success;
-    }
-
-    private static bool IsValidUrl(string url)
-    {
-        if (string.IsNullOrWhiteSpace(url)) return false;
-        var match = Regex.Match(url,
-            $@"https://www\.dlsite\.com/(home|soft|maniax|pro|aix)/work/=/product_id/{WorkIdPattern}");
-        return match.Success;
     }
 }
