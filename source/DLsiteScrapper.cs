@@ -12,7 +12,7 @@ using Playnite.SDK;
 
 namespace DLsiteMetadata;
 
-/// <param name="searchObserver">Lets tests see the raw answer to a search request; not used by the plugin.</param>
+/// <param name="searchObserver">Lets tests see or script the answer to a search request; not used by the plugin.</param>
 public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = null)
 {
     private const SupportedLanguages DefaultLanguage = SupportedLanguages.en_US;
@@ -45,6 +45,7 @@ public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = n
         return DLsiteProductMapper.Map(product, language, categoryMappingTarget);
     }
 
+    /// <exception cref="Exceptions.RegionBlockedException">DLsite blocks the region of the user.</exception>
     public async Task<List<DLsiteSearchResult>> ScrapSearchPage(
         string searchCategory,
         string query,
@@ -87,7 +88,10 @@ public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = n
         if (searchObserver != null) searchObserver.InnerHandler = handler;
 
         using var client = new HttpClient(searchObserver ?? (HttpMessageHandler)handler);
-        var responseBody = await client.GetStringAsync(SiteBaseUrl + searchUrl);
+        using var response = await client.GetAsync(SiteBaseUrl + searchUrl);
+        RestrictedAccessNotice.ThrowIfServed(response);
+        response.EnsureSuccessStatusCode();
+        var responseBody = await response.Content.ReadAsStringAsync();
 
         var context = BrowsingContext.New(Configuration.Default);
         var document = await context.OpenAsync(req => req.Content(responseBody));

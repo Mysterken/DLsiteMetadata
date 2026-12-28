@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace DLsiteMetadata.Tests.TestSupport;
 
 /// <summary>Answers requests from a script and records them, so no test touches the network.</summary>
-public class StubHttpHandler : HttpMessageHandler
+public class StubHttpHandler : DelegatingHandler
 {
     private readonly Queue<Func<HttpRequestMessage, HttpResponseMessage>> _answers = new();
 
@@ -19,6 +19,17 @@ public class StubHttpHandler : HttpMessageHandler
     {
         _answers.Enqueue(_ => new HttpResponseMessage(status)
             { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        return this;
+    }
+
+    /// <summary>Answers 200 OK as if redirects had led to another URL.</summary>
+    public StubHttpHandler RespondFrom(string finalUrl, string body)
+    {
+        _answers.Enqueue(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, Encoding.UTF8, "text/html"),
+            RequestMessage = new HttpRequestMessage(HttpMethod.Get, finalUrl)
+        });
         return this;
     }
 

@@ -10,7 +10,7 @@ using Xunit;
 namespace DLsiteMetadata.Tests;
 
 /// <summary>Runs a test only when <c>DLSITE_LIVE_TESTS=1</c>, as it needs the real DLsite.</summary>
-public sealed class LiveFactAttribute : FactAttribute
+public sealed class LiveFactAttribute : SkippableFactAttribute
 {
     public LiveFactAttribute()
     {
@@ -159,8 +159,12 @@ public class LiveApiTests
 
         await recorder.SaveOnFailure("work_page", async () =>
         {
-            var html = await client.GetStringAsync(
+            using var page = await client.GetAsync(
                 $"https://www.dlsite.com/{work.Site}/work/=/product_id/{work.Id}.html");
+            RestrictedAccessNotice.ThrowIfServed(page);
+            page.EnsureSuccessStatusCode();
+
+            var html = await page.Content.ReadAsStringAsync();
             var response = NuxtPayloadReader.TryReadProductResponse(html, work.Id);
 
             Assert.NotNull(response);
@@ -197,7 +201,7 @@ public class LiveApiTests
 }
 
 /// <summary>Theory counterpart of <see cref="LiveFactAttribute" />.</summary>
-public sealed class LiveTheoryAttribute : TheoryAttribute
+public sealed class LiveTheoryAttribute : SkippableTheoryAttribute
 {
     public LiveTheoryAttribute()
     {

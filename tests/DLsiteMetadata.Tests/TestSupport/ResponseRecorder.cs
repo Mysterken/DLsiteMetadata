@@ -3,6 +3,8 @@ using System.IO;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using DLsiteMetadata.Exceptions;
+using Xunit;
 
 namespace DLsiteMetadata.Tests.TestSupport;
 
@@ -23,12 +25,19 @@ public class ResponseRecorder : DelegatingHandler
     {
     }
 
-    /// <summary>Runs the checks; when they fail, saves the last response and lets the failure through.</summary>
+    /// <summary>
+    ///     Runs the checks; when they fail, saves the last response and lets the failure through. A blocked region
+    ///     says nothing about DLsite's formats, so it skips the test instead.
+    /// </summary>
     public async Task SaveOnFailure(string name, Func<Task> checks)
     {
         try
         {
             await checks();
+        }
+        catch (RegionBlockedException ex)
+        {
+            throw new SkipException(ex.Message);
         }
         catch
         {

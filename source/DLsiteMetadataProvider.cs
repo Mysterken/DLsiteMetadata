@@ -292,7 +292,7 @@ public class DLsiteMetadataProvider(
         {
             var selectedGame = (DLsiteItemOption)playniteApi.Dialogs.ChooseItemWithSearch(
                 null,
-                query =>
+                TellWhenRegionBlocked(query =>
                 {
                     var searchResult = new List<DLsiteSearchResult>();
 
@@ -350,7 +350,7 @@ public class DLsiteMetadataProvider(
                             game => new DLsiteItemOption(game.Title, game.Excerpt, game.Link)
                         ).ToList()
                     ];
-                }, gameName, "Search DLsite");
+                }), gameName, "Search DLsite");
 
             if (selectedGame == null) return;
 
@@ -377,6 +377,8 @@ public class DLsiteMetadataProvider(
                     $"Product unavailable: {ex.Message}",
                     "DLsiteMetadata Error"
                 );
+            else if (FindRegionBlock(ae) is { } blocked)
+                ShowRegionBlocked(blocked);
             else
             {
                 Logger.Error(ae.Flatten(), $"Failed to fetch metadata from DLsite for {gameName ?? "the selected game"}");
@@ -386,6 +388,34 @@ public class DLsiteMetadataProvider(
                 );
             }
         }
+    }
+
+    /// <summary>Playnite only logs what a search throws, so the user has to be told from within the search.</summary>
+    private Func<string, List<GenericItemOption>> TellWhenRegionBlocked(Func<string, List<GenericItemOption>> search)
+    {
+        return query =>
+        {
+            try
+            {
+                return search(query);
+            }
+            catch (AggregateException ae) when (FindRegionBlock(ae) is not null)
+            {
+                ShowRegionBlocked(FindRegionBlock(ae));
+                return null;
+            }
+        };
+    }
+
+    private static RegionBlockedException FindRegionBlock(AggregateException ae)
+    {
+        return ae.Flatten().InnerExceptions.OfType<RegionBlockedException>().FirstOrDefault();
+    }
+
+    private void ShowRegionBlocked(RegionBlockedException ex)
+    {
+        Logger.Error(ex.Message);
+        playniteApi.Dialogs.ShowErrorMessage(ex.Message, "DLsiteMetadata Error");
     }
 
     private List<MetadataField> GetAvailableFields()
