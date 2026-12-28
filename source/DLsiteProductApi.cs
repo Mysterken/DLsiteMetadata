@@ -38,6 +38,7 @@ public class DLsiteProductApi
 
     /// <returns>The product's <c>data</c> object.</returns>
     /// <exception cref="ProductUnavailableException">The product does not exist or cannot be bought here.</exception>
+    /// <exception cref="RegionBlockedException">The API failed and DLsite blocks its pages in this region.</exception>
     public async Task<JObject> FetchProductAsync(string productId, string site, SupportedLanguages language)
     {
         try
@@ -65,7 +66,7 @@ public class DLsiteProductApi
             if (response.StatusCode != HttpStatusCode.OK && response.StatusCode != HttpStatusCode.NotFound)
                 throw new DLsiteApiException($"Product API answered HTTP {(int)response.StatusCode}");
 
-            var json = JObject.Parse(response.Body);
+            var json = JObject.Load(LimitedJsonReader.Open(response.Body));
             var correctSite = ReadResponse(json, out var product);
 
             if (product != null) return product;
@@ -138,6 +139,7 @@ public class DLsiteProductApi
         request.Headers.Add("Cookie", $"locale={language}; loginchecked=1");
 
         using var response = await _client.SendAsync(request).ConfigureAwait(false);
+        RestrictedAccessNotice.ThrowIfServed(response);
         var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 
         return (response.StatusCode, body);
@@ -146,6 +148,6 @@ public class DLsiteProductApi
     private static bool IsTechnicalFailure(Exception ex)
     {
         return ex is HttpRequestException || ex is JsonException || ex is DLsiteApiException ||
-               ex is OperationCanceledException;
+               ex is OperationCanceledException || ex is RegionBlockedException;
     }
 }

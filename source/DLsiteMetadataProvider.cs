@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using DLsiteMetadata.Exceptions;
 using Playnite.SDK;
@@ -16,7 +15,6 @@ public class DLsiteMetadataProvider(
     DLsiteMetadataSettings settings)
     : OnDemandMetadataProvider
 {
-    private const string WorkIdPattern = @"(?:RJ|RE|BJ|VJ)(?:\d{6}|\d{8})";
     private static readonly ILogger Logger = LogManager.GetLogger();
 
     private List<MetadataField> _availableFields;
@@ -280,19 +278,19 @@ public class DLsiteMetadataProvider(
         if (_gameData != null) return;
 
         var dlsiteLink = options.GameData.Links?.FirstOrDefault(
-            link => link.Name.Equals("DLsite", StringComparison.OrdinalIgnoreCase)
+            link => link.Name?.Equals("DLsite", StringComparison.OrdinalIgnoreCase) == true
         )?.Url;
         var gameName = options.GameData?.Name;
 
-        var isGameNameIdOrUrl = IsValidId(gameName) || IsValidUrl(gameName);
+        var url = DLsiteScrapper.FindProductUrl(dlsiteLink) ?? DLsiteScrapper.FindProductUrl(gameName);
 
         var scrapper = new DLsiteScrapper(Logger);
 
-        if (!IsValidUrl(dlsiteLink) && !isGameNameIdOrUrl)
+        if (url == null)
         {
             var selectedGame = (DLsiteItemOption)playniteApi.Dialogs.ChooseItemWithSearch(
                 null,
-                query =>
+                TellWhenRegionBlocked(query =>
                 {
                     var searchResult = new List<DLsiteSearchResult>();
 
@@ -341,7 +339,7 @@ public class DLsiteMetadataProvider(
                     if (searchResult.Count == 0)
                     {
                         Logger.Error($"No search results found for {options.GameData.Name}");
-                        return null;
+                        return [];
                     }
 
                     return
@@ -350,18 +348,15 @@ public class DLsiteMetadataProvider(
                             game => new DLsiteItemOption(game.Title, game.Excerpt, game.Link)
                         ).ToList()
                     ];
-                }, gameName, "Search DLsite");
+                }), gameName, "Search DLsite");
 
             if (selectedGame == null) return;
 
-            dlsiteLink = selectedGame.Link;
+            url = selectedGame.Link;
         }
 
         try
         {
-            var link = dlsiteLink ?? gameName;
-            var url = IsValidUrl(link) ? link : $"https://www.dlsite.com/home/work/=/product_id/{gameName}.html";
-
             var gameTask = scrapper.ScrapGamePage(url, settings.GetSupportedLanguage(), settings.CategoryMappingTarget);
             gameTask.Wait();
 
@@ -377,6 +372,8 @@ public class DLsiteMetadataProvider(
                     $"Product unavailable: {ex.Message}",
                     "DLsiteMetadata Error"
                 );
+            else if (FindRegionBlock(ae) is { } blocked)
+                ShowRegionBlocked(blocked);
             else
             {
                 Logger.Error(ae.Flatten(), $"Failed to fetch metadata from DLsite for {gameName ?? "the selected game"}");
@@ -386,6 +383,34 @@ public class DLsiteMetadataProvider(
                 );
             }
         }
+    }
+
+    /// <summary>Playnite only logs what a search throws, so the user has to be told from within the search.</summary>
+    private Func<string, List<GenericItemOption>> TellWhenRegionBlocked(Func<string, List<GenericItemOption>> search)
+    {
+        return query =>
+        {
+            try
+            {
+                return search(query);
+            }
+            catch (AggregateException ae) when (FindRegionBlock(ae) is not null)
+            {
+                ShowRegionBlocked(FindRegionBlock(ae));
+                return [];
+            }
+        };
+    }
+
+    private static RegionBlockedException FindRegionBlock(AggregateException ae)
+    {
+        return ae.Flatten().InnerExceptions.OfType<RegionBlockedException>().FirstOrDefault();
+    }
+
+    private void ShowRegionBlocked(RegionBlockedException ex)
+    {
+        Logger.Error(ex.Message);
+        playniteApi.Dialogs.ShowErrorMessage(ex.Message, "DLsiteMetadata Error");
     }
 
     private List<MetadataField> GetAvailableFields()
@@ -450,20 +475,5 @@ public class DLsiteMetadataProvider(
         if (_gameData.ProductImages != null) fields.Add(MetadataField.BackgroundImage);
 
         return fields;
-    }
-
-    private static bool IsValidId(string id)
-    {
-        if (string.IsNullOrWhiteSpace(id)) return false;
-        var match = Regex.Match(id, WorkIdPattern);
-        return match.Success;
-    }
-
-    private static bool IsValidUrl(string url)
-    {
-        if (string.IsNullOrWhiteSpace(url)) return false;
-        var match = Regex.Match(url,
-            $@"https://www\.dlsite\.com/(home|soft|maniax|pro|aix)/work/=/product_id/{WorkIdPattern}");
-        return match.Success;
     }
 }

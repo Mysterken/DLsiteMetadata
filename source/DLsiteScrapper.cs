@@ -12,7 +12,7 @@ using Playnite.SDK;
 
 namespace DLsiteMetadata;
 
-/// <param name="searchObserver">Lets tests see the raw answer to a search request; not used by the plugin.</param>
+/// <param name="searchObserver">Lets tests see or script the answer to a search request; not used by the plugin.</param>
 public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = null)
 {
     private const SupportedLanguages DefaultLanguage = SupportedLanguages.en_US;
@@ -22,6 +22,22 @@ public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = n
     private static readonly Regex ProductUrlRegex = new(
         @"dlsite\.com/(?<site>[a-z][a-z0-9-]*)/work/=/product_id/(?<id>[A-Z]{2}\d+)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex WorkIdRegex = new(@"(?:RJ|RE|BJ|VJ)(?:\d{8}|\d{6})(?!\d)", RegexOptions.Compiled);
+
+    /// <summary>
+    ///     The product page a game name or link stands for: a product URL as it is, or the page of the work ID the
+    ///     text holds. <c>null</c> when it holds neither.
+    /// </summary>
+    public static string FindProductUrl(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        if (ProductUrlRegex.IsMatch(text)) return text;
+
+        // The API names the right site when the work does not belong to this one.
+        var id = WorkIdRegex.Match(text);
+        return id.Success ? $"{SiteBaseUrl}home/work/=/product_id/{id.Value}.html" : null;
+    }
 
     /// <summary>
     ///     Gets a product's metadata through DLsite's product API (see <see cref="DLsiteProductApi" />).
@@ -45,6 +61,7 @@ public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = n
         return DLsiteProductMapper.Map(product, language, categoryMappingTarget);
     }
 
+    /// <exception cref="Exceptions.RegionBlockedException">DLsite blocks the region of the user.</exception>
     public async Task<List<DLsiteSearchResult>> ScrapSearchPage(
         string searchCategory,
         string query,
@@ -74,7 +91,8 @@ public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = n
                 aiFilter + "/order[0]/trend/options_and_or/and/per_page/{2}/show_type/1/from/fs.header/?locale={3}"
         };
 
-        query = query.Replace(" ", "+");
+        // Unescaped, characters like / # & % cut the query short or make DLsite refuse it.
+        query = Uri.EscapeDataString(query ?? string.Empty).Replace("%20", "+");
 
         searchUrl = string.Format(searchUrl, searchCategory, query, maxSearchResults, language.ToString());
 
@@ -87,7 +105,10 @@ public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = n
         if (searchObserver != null) searchObserver.InnerHandler = handler;
 
         using var client = new HttpClient(searchObserver ?? (HttpMessageHandler)handler);
-        var responseBody = await client.GetStringAsync(SiteBaseUrl + searchUrl);
+        using var response = await client.GetAsync(SiteBaseUrl + searchUrl);
+        RestrictedAccessNotice.ThrowIfServed(response);
+        response.EnsureSuccessStatusCode();
+        var responseBody = await response.Content.ReadAsStringAsync();
 
         var context = BrowsingContext.New(Configuration.Default);
         var document = await context.OpenAsync(req => req.Content(responseBody));
@@ -104,6 +125,7 @@ public class DLsiteScrapper(ILogger logger, DelegatingHandler searchObserver = n
             let title = row.QuerySelector(".work_name a")?.Text().Trim()
             let link = row.QuerySelector(".work_name a")?.GetAttribute("href")
             let excerpt = row.QuerySelector(".work_text")?.Text().Trim()
+            where !string.IsNullOrEmpty(link)
             select new DLsiteSearchResult { Title = title, Link = link, Excerpt = excerpt });
 
         return searchResults;
