@@ -94,12 +94,17 @@ on DLsite's side). Two scripts in `tools/` help maintaining the project:
 - `record_fixtures.py` re-records the fixtures in `tests/DLsiteMetadata.Tests/Fixtures`.
 - `generate_language_names.py` regenerates `SupportedLanguageNames.cs`, the localized language names the API lacks.
 
+To release a version, set it in `source/extension.yaml`, add it with its changelog as the first package of
+`manifests/InstallerManifest.yaml`, merge that, then push the tag, e.g. `v1.17.1`. The release workflow then tests, packs
+and publishes the `.pext`. Push the tag right after merging: Playnite reads the manifest from `master`, and its download
+link only works once the release exists.
+
 ## Roadmap
 
 - [x] Add the possibility to fetch metadata from every category at once
 - [x] Fetch a game by its work ID instead of the full URL
 - [x] Add tests
-- [ ] Automatic .pext packaging at every release
+- [x] Automatic .pext packaging at every release
 
 ## Acknowledgments
 

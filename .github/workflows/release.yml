@@ -1,0 +1,95 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  # These only build and pack, to try a release out. The .pext is attached to the run.
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - tools/pack_release.ps1
+      - source/extension.yaml
+      - manifests/InstallerManifest.yaml
+
+permissions:
+  contents: read
+
+env:
+  # Playnite's Toolbox packs the extension. It only comes with Playnite itself.
+  PLAYNITE_URL: https://github.com/JosefNemec/Playnite/releases/download/10.68/10.68.7z
+  PLAYNITE_SHA256: c452afea2dfe5029ca65f9b81a18db2e2a7087c67031cd9df59e8a64f7eb4d10
+
+jobs:
+  pack:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: microsoft/setup-msbuild@v3
+
+      - uses: NuGet/setup-nuget@v4
+
+      - name: Restore plugin packages
+        run: nuget restore source/DLsiteMetadata.sln
+
+      - name: Build
+        run: msbuild source/DLsiteMetadata.sln /restore /p:Configuration=Release /v:minimal
+
+      - name: Test
+        env:
+          DLSITE_LIVE_TESTS: "0"
+        run: dotnet vstest tests/DLsiteMetadata.Tests/bin/Release/DLsiteMetadata.Tests.dll
+
+      - name: Get Playnite's Toolbox
+        run: |
+          curl.exe -sSfL --retry 3 -o "$env:RUNNER_TEMP/playnite.7z" $env:PLAYNITE_URL
+          if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
+          $hash = (Get-FileHash "$env:RUNNER_TEMP/playnite.7z" -Algorithm SHA256).Hash
+          if ($hash -ne $env:PLAYNITE_SHA256) { throw "Unexpected checksum $hash" }
+          7z x "$env:RUNNER_TEMP/playnite.7z" "-o$env:RUNNER_TEMP/playnite" -bso0 -bsp0
+          if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
+
+      - name: Check the version and pack
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: ./tools/pack_release.ps1 -Toolbox "$env:RUNNER_TEMP/playnite/Toolbox.exe" -Tag $env:TAG -OutputDir release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: pack
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          generated=$(gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" --jq .body)
+          {
+            echo "## What's Changed"
+            tr -d '\r' < changelog.md
+            grep -vF "## What's Changed" <<< "$generated"
+          } > notes.md
+          gh release create "$TAG" DLsiteMetadata_*.pext --verify-tag --title "$TAG" --notes-file notes.md
+
+      - name: Check the link of the installer manifest
+        env:
+          URL: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}
+        run: curl -sSfIL --retry 5 --retry-all-errors -o /dev/null "$URL/$(ls DLsiteMetadata_*.pext)"
