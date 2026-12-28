@@ -43,11 +43,12 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The test platform brings Newtonsoft.Json 13; the plugin's own 10.x reference is redirected to it. -->
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.1.0"/>
-    <PackageReference Include="xunit" Version="2.4.1"/>
-    <PackageReference Include="Xunit.SkippableFact" Version="1.4.13"/>
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.3"/>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4"/>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0"/>
+    <PackageReference Include="xunit" Version="2.9.3"/>
+    <PackageReference Include="Xunit.SkippableFact" Version="1.5.85"/>
+    <!-- 2.8.2 is the last one for .NET 4.6.2. Compiling against what it brings would need the netstandard facade. -->
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" ExcludeAssets="compile"/>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\source\DLsiteMetadata.csproj">
