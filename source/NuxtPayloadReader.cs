@@ -32,7 +32,7 @@ public static class NuxtPayloadReader
         JArray pool;
         try
         {
-            pool = JArray.Parse(script.Groups["json"].Value);
+            pool = JArray.Load(LimitedJsonReader.Open(script.Groups["json"].Value));
         }
         catch (JsonException)
         {

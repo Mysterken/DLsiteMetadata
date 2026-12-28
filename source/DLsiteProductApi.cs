@@ -66,7 +66,7 @@ public class DLsiteProductApi
             if (response.StatusCode != HttpStatusCode.OK && response.StatusCode != HttpStatusCode.NotFound)
                 throw new DLsiteApiException($"Product API answered HTTP {(int)response.StatusCode}");
 
-            var json = JObject.Parse(response.Body);
+            var json = JObject.Load(LimitedJsonReader.Open(response.Body));
             var correctSite = ReadResponse(json, out var product);
 
             if (product != null) return product;
